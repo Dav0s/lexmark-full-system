@@ -18,7 +18,7 @@ public class LexmarkMx511Client : IPrinterClient
 
     public async Task<PrinterStatus> GetStatusAsync()
     {
-        using var client = new HttpClient();
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
 
         var html =
             await client.GetStringAsync(

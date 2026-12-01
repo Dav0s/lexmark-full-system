@@ -1,0 +1,62 @@
+@model List<LexmarkDashboard.Models.Repair>
+@{
+    ViewData["Title"] = "Reparaciones y mantenimiento";
+    var printers = (List<string>)ViewBag.Printers;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="fs-3 fw-bold m-0">🔧 @ViewData["Title"]</h1>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-secondary btn-sm">⬅ Dashboard</a>
+</div>
+
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success">@TempData["SuccessMessage"]</div> }
+@if (TempData["ErrorMessage"] != null) { <div class="alert alert-danger">@TempData["ErrorMessage"]</div> }
+
+<div class="card p-3 mb-4">
+    <h5>Registrar reparación</h5>
+    <form asp-action="Add" method="post" enctype="multipart/form-data" class="row g-2">
+        <div class="col-md-3">
+            <label class="form-label">Impresora</label>
+            <select name="PrinterName" class="form-select" required>
+                <option value="">Selecciona…</option>
+                @foreach (var p in printers) { <option>@p</option> }
+            </select>
+        </div>
+        <div class="col-md-2"><label class="form-label">Fecha</label><input type="date" name="Date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" /></div>
+        <div class="col-md-3"><label class="form-label">Técnico / proveedor</label><input name="Technician" class="form-control" /></div>
+        <div class="col-md-2"><label class="form-label">Costo</label><input type="number" step="0.01" min="0" name="Cost" value="0" class="form-control" /></div>
+        <div class="col-md-2">
+            <label class="form-label">Estado</label>
+            <select name="Status" class="form-select"><option>Abierta</option><option>En proceso</option><option>Cerrada</option></select>
+        </div>
+        <div class="col-md-6"><label class="form-label">Problema</label><textarea name="Problem" class="form-control" rows="2" required></textarea></div>
+        <div class="col-md-6"><label class="form-label">Solución</label><textarea name="Solution" class="form-control" rows="2"></textarea></div>
+        <div class="col-md-6"><label class="form-label">Documento (informe / factura)</label><input type="file" name="document" class="form-control" /></div>
+        <div class="col-md-6 d-flex align-items-end"><button class="btn btn-success">💾 Guardar</button></div>
+    </form>
+</div>
+
+<div class="mb-2 text-muted">Total gastado: <b>@Model.Sum(r => r.Cost).ToString("N2")</b> · Abiertas: <b>@Model.Count(r => r.Status != "Cerrada")</b></div>
+
+<table class="table table-sm table-striped align-middle">
+    <thead><tr><th>Fecha</th><th>Impresora</th><th>Problema</th><th>Solución</th><th>Técnico</th><th class="text-end">Costo</th><th>Estado</th><th>Doc.</th><th></th></tr></thead>
+    <tbody>
+    @if (!Model.Any()) { <tr><td colspan="9" class="text-center text-muted">Sin reparaciones registradas.</td></tr> }
+    @foreach (var r in Model)
+    {
+        <tr>
+            <td>@r.Date.ToString("yyyy-MM-dd")</td><td>@r.PrinterName</td><td>@r.Problem</td><td>@r.Solution</td><td>@r.Technician</td>
+            <td class="text-end">@r.Cost.ToString("N2")</td>
+            <td><span class="badge @(r.Status == "Cerrada" ? "bg-success" : r.Status == "En proceso" ? "bg-warning text-dark" : "bg-danger")">@r.Status</span></td>
+            <td>@if (!string.IsNullOrEmpty(r.DocumentFile)) { <a href="@r.DocumentFile" target="_blank">📄</a> }</td>
+            <td class="text-nowrap">
+                @if (r.Status != "Cerrada")
+                {
+                    <form asp-action="Close" method="post" class="d-inline"><input type="hidden" name="id" value="@r.Id" /><button class="btn btn-outline-success btn-sm">Cerrar</button></form>
+                }
+                <form asp-action="Delete" method="post" class="d-inline" onsubmit="return confirm('¿Eliminar esta reparación?');"><input type="hidden" name="id" value="@r.Id" /><button class="btn btn-outline-danger btn-sm">🗑</button></form>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>

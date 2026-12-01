@@ -18,7 +18,7 @@ public class LexmarkClient : IPrinterClient
 
     public async Task<PrinterStatus> GetStatusAsync()
     {
-        using var client = new HttpClient();
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
         client.DefaultRequestHeaders.Clear();
         client.DefaultRequestHeaders.Add("Host", _ip);
         client.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36");

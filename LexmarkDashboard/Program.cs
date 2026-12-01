@@ -1,5 +1,7 @@
 var builder = WebApplication.CreateBuilder(args);
 
+LexmarkDashboard.Services.AppPaths.Init(builder.Configuration["DataDir"]);
+
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpClient(); // <--- ASEGÚRATE DE QUE ESTÉ AQUÍ
@@ -15,6 +17,12 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
+Directory.CreateDirectory(LexmarkDashboard.Services.AppPaths.Uploads);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(LexmarkDashboard.Services.AppPaths.Uploads),
+    RequestPath = "/files"
+});
 
 app.UseRouting();
 

@@ -143,6 +143,7 @@
                                                 </ul>
                                             </td>
                                             <td>
+                                                <form asp-action="Delete" method="post" class="d-inline" onsubmit="return confirm('¿Eliminar esta compra?');"><input type="hidden" name="id" value="@purchase.Id" /><button class="btn btn-outline-danger btn-sm">🗑</button></form>
                                                 @if (!string.IsNullOrEmpty(purchase.InvoiceFile))
                                                 {
                                                     <a href="@purchase.InvoiceFile" target="_blank" class="btn btn-outline-info btn-sm">📄 Ver Factura</a>

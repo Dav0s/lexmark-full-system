@@ -6,8 +6,8 @@ namespace LexmarkDashboard.Controllers;
 
 public class PrintersController : Controller
 {
-    private const string PrintersFile = @"C:\Proyectos\LexmarkMonitor\printers.json";
-    private const string TriggerFile = @"C:\Proyectos\LexmarkMonitor\Logs\update.trigger";
+    private static string PrintersFile => LexmarkDashboard.Services.AppPaths.Printers;
+    private static string TriggerFile => LexmarkDashboard.Services.AppPaths.Trigger;
 
     [HttpGet]
     public async Task<IActionResult> Index()

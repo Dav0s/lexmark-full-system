@@ -27,6 +27,8 @@
         <a href="@Url.Action("Index", "Printers")" class="btn-action btn-admin">⚙️ Gestionar</a>
         <a href="@Url.Action("ExportToCsv", "Home")" class="btn-action" style="background-color: #17a2b8;">📥 Exportar CSV</a>
         <a href="@Url.Action("Index", "Supplies")" class="btn-action" style="background-color: #ffc107; color: #000;">📦 Insumos</a>
+        <a href="@Url.Action("Index", "Prints")" class="btn-action" style="background-color: #6610f2;">🖨️ Impresiones</a>
+        <a href="@Url.Action("Index", "Repairs")" class="btn-action" style="background-color: #fd7e14;">🔧 Reparaciones</a>
     </div>
 </div>
 
@@ -94,13 +96,14 @@
                     <th>Kit Color</th>
                     <th>Transferencia</th>
                     <th>Desecho</th>
+                    <th>Págs. totales</th>
                     <th>Actualizado</th>
                 </tr>
             </thead>
             <tbody>
                 @if (!colorPrinters.Any())
                 {
-                    <tr><td colspan="13" class="na">No hay impresoras a color registradas.</td></tr>
+                    <tr><td colspan="14" class="na">No hay impresoras a color registradas.</td></tr>
                 }
                 else
                 {
@@ -119,6 +122,7 @@
                             <td>@(printer.ColorImageKit.HasValue ? $"{printer.ColorImageKit}%" : "N/A")</td>
                             <td>@(printer.TransferModule.HasValue ? $"{printer.TransferModule}%" : "N/A")</td>
                             <td>@printer.WasteToner</td>
+                            <td>@(printer.TotalPages.HasValue ? printer.TotalPages.Value.ToString("N0") : "N/A")</td>
                             <td>@printer.UpdatedAt</td>
                         </tr>
                     }
@@ -140,13 +144,14 @@
                     <th>Mantenimiento / Fusor</th>
                     <th>Unidad de Imagen</th>
                     <th>Estado / Desecho</th>
+                    <th>Págs. totales</th>
                     <th>Actualizado</th>
                 </tr>
             </thead>
             <tbody>
                 @if (!monoPrinters.Any())
                 {
-                    <tr><td colspan="8" class="na">No hay impresoras monocromáticas registradas.</td></tr>
+                    <tr><td colspan="9" class="na">No hay impresoras monocromáticas registradas.</td></tr>
                 }
                 else
                 {
@@ -169,6 +174,7 @@
                             <td>@(printer.Fuser.HasValue ? $"{printer.Fuser}%" : "N/A")</td>
                             <td>@(printer.BlackImageUnit.HasValue ? $"{printer.BlackImageUnit}%" : "N/A")</td>
                             <td>@printer.WasteToner</td>
+                            <td>@(printer.TotalPages.HasValue ? printer.TotalPages.Value.ToString("N0") : "N/A")</td>
                             <td>@printer.UpdatedAt</td>
                         </tr>
                     }
