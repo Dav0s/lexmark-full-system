@@ -1,0 +1,46 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build-monitor",
+      "command": "dotnet",
+      "type": "process",
+      "args": ["build", "${workspaceFolder}/LexmarkMonitor/LexmarkMonitor.csproj", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+      "problemMatcher": "$msCompile",
+      "group": "build"
+    },
+    {
+      "label": "build-dashboard",
+      "command": "dotnet",
+      "type": "process",
+      "args": ["build", "${workspaceFolder}/LexmarkDashboard/LexmarkDashboard.csproj", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+      "problemMatcher": "$msCompile",
+      "group": "build"
+    },
+    {
+      "label": "build-all",
+      "dependsOn": ["build-monitor", "build-dashboard"],
+      "dependsOrder": "parallel",
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "open-browser",
+      "type": "process",
+      "command": "powershell",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/.vscode/open-browser.ps1"],
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": { "regexp": "^$" },
+        "background": { "activeOnStart": true, "beginsPattern": "^open-browser-start$", "endsPattern": "open-browser-ready" }
+      },
+      "presentation": { "reveal": "never", "panel": "dedicated", "close": true }
+    },
+    {
+      "label": "prepare-dashboard",
+      "dependsOn": ["build-dashboard", "open-browser"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    }
+  ]
+}

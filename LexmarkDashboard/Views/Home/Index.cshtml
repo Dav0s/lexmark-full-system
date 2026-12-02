@@ -1,193 +1,171 @@
-﻿@model List<LexmarkDashboard.Models.PrinterStatus>
+﻿@using Microsoft.AspNetCore.Html
+@model List<LexmarkDashboard.Models.PrinterStatus>
 
 @{
-    ViewData["Title"] = ViewData["Title"] ?? "Dashboard Impresoras";
+    ViewData["Title"] = "Panel";
+
+    static bool Offline(LexmarkDashboard.Models.PrinterStatus p) => p.WasteToner == "Error";
+    static int? Lowest(LexmarkDashboard.Models.PrinterStatus p)
+    {
+        var v = new[] { p.Black, p.Cyan, p.Magenta, p.Yellow, p.Fuser, p.BlackImageUnit, p.ColorImageKit, p.TransferModule }
+            .Where(x => x.HasValue).Select(x => x!.Value).ToList();
+        return v.Any() ? v.Min() : null;
+    }
+    static string Level(int v) => v <= 10 ? "crit" : v <= 25 ? "warn" : "ok";
+    static string LevelColor(int v) => v <= 10 ? "var(--crit)" : v <= 25 ? "var(--warn)" : "var(--ok)";
+
+    // Anillo (toner)
+    IHtmlContent Gauge(string label, int? value, string color)
+    {
+        if (!value.HasValue) return HtmlString.Empty;
+        var v = Math.Clamp(value.Value, 0, 100);
+        const double c = 188.5; // 2*pi*30
+        var off = c * (1 - v / 100.0);
+        var stroke = v <= 10 ? "var(--crit)" : color;
+        return new HtmlString($"<div class=\"gauge\"><svg viewBox=\"0 0 72 72\"><circle class=\"track\" cx=\"36\" cy=\"36\" r=\"30\"/><circle class=\"bar\" cx=\"36\" cy=\"36\" r=\"30\" stroke=\"{stroke}\" stroke-dasharray=\"{c:0.0}\" stroke-dashoffset=\"{off:0.0}\"/></svg><div class=\"num\">{v}%</div><div class=\"lbl\">{label}</div></div>".Replace(",", "."));
+    }
+
+    // Barra (piezas de mantenimiento)
+    IHtmlContent Meter(string label, int? value)
+    {
+        if (!value.HasValue) return HtmlString.Empty;
+        var v = Math.Clamp(value.Value, 0, 100);
+        return new HtmlString($"<div class=\"meter-row\"><span class=\"name\">{label}</span><div class=\"meter\"><span style=\"width:{v}%;background:{LevelColor(v)}\"></span></div><span class=\"val\">{v}%</span></div>");
+    }
+
+    var total = Model.Count;
+    var offline = Model.Count(Offline);
+    var alerts = Model.Count(p => !Offline(p) && (Lowest(p) ?? 100) <= 25);
+    var pages = Model.Where(p => p.TotalPages.HasValue).Sum(p => p.TotalPages!.Value);
+    var colorPrinters = Model.Where(p => p.Cyan.HasValue).ToList();
+    var monoPrinters = Model.Where(p => !p.Cyan.HasValue).ToList();
 }
 
-<style>
-    .top-navbar { display: flex; justify-content: space-between; align-items: center; background-color: #ffffff; padding: 15px 20px; margin-bottom: 25px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); border: 1px solid #e0e0e0; width: 100%; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
-    th, td { padding: 10px; border: 1px solid #ccc; text-align: center; }
-    th { background-color: #f0f0f0; }
-    progress { width: 120px; }
-    .btn-action { padding: 8px 16px; color: white; text-decoration: none; border-radius: 5px; font-weight: bold; border: none; cursor: pointer; font-size: 0.9rem; }
-    .btn-admin { background-color: #6c757d; }
-    .btn-add { background-color: #28a745; }
-    .na { color: #777; font-style: italic; }
-    .section-title { margin-top: 30px; margin-bottom: 15px; font-size: 1.4rem; font-weight: bold; }
-</style>
-
-<!-- Barra Superior Unificada Exclusiva del Dashboard -->
-<div class="top-navbar">
-    <h1 class="m-0 fs-3 fw-bold text-dark">@ViewData["Title"]</h1>
-    <div class="d-flex gap-2 align-items-center">
-        <button type="button" class="btn-action btn-add" data-bs-toggle="modal" data-bs-target="#modalAgregar">
-            ➕ Agregar Impresora
-        </button>
-        <a href="@Url.Action("Index", "Printers")" class="btn-action btn-admin">⚙️ Gestionar</a>
-        <a href="@Url.Action("ExportToCsv", "Home")" class="btn-action" style="background-color: #17a2b8;">📥 Exportar CSV</a>
-        <a href="@Url.Action("Index", "Supplies")" class="btn-action" style="background-color: #ffc107; color: #000;">📦 Insumos</a>
-        <a href="@Url.Action("Index", "Prints")" class="btn-action" style="background-color: #6610f2;">🖨️ Impresiones</a>
-        <a href="@Url.Action("Index", "Repairs")" class="btn-action" style="background-color: #fd7e14;">🔧 Reparaciones</a>
+<div class="page-header">
+    <div>
+        <h1>Panel</h1>
+        <div class="sub">Estado de las impresoras en tiempo real</div>
+    </div>
+    <div class="toolbar">
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalAgregar">＋ Agregar impresora</button>
+        <a href="@Url.Action("ExportToCsv", "Home")" class="btn">⭳ Exportar CSV</a>
     </div>
 </div>
 
 <!-- Modal de Agregar Impresora -->
 <div class="modal fade" id="modalAgregar" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">✨ Nueva Impresora</h5>
+                <h5 class="modal-title">Nueva impresora</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
                 <form asp-controller="Printers" asp-action="Index" method="post">
                     <input type="hidden" name="returnUrl" value="Dashboard" />
-                    
+                    <div class="mb-3"><label class="form-label">Nombre</label><input type="text" name="Name" class="form-control" required /></div>
+                    <div class="mb-3"><label class="form-label">IP</label><input type="text" name="Ip" class="form-control" required /></div>
+                    <div class="mb-3"><label class="form-label">Piso / Ubicación</label><input type="text" name="Floor" class="form-control" /></div>
                     <div class="mb-3">
-                        <label class="form-label">Nombre:</label>
-                        <input type="text" name="Name" class="form-control" required />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">IP:</label>
-                        <input type="text" name="Ip" class="form-control" required />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Piso / Ubicación:</label>
-                        <input type="text" name="Floor" class="form-control" />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Modelo:</label>
-                        <select name="Model" class="form-control">
+                        <label class="form-label">Modelo</label>
+                        <select name="Model" class="form-select">
                             <option value="CX725dhe">CX725dhe</option>
                             <option value="CX735adse">CX735adse</option>
                             <option value="MX511de">MX511de</option>
                         </select>
                     </div>
-                    <button type="submit" class="btn btn-primary w-100">💾 Guardar Impresora</button>
+                    <button type="submit" class="btn btn-primary w-100">Guardar impresora</button>
                 </form>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Contenedor para actualización automática -->
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success">@TempData["SuccessMessage"]</div> }
+@if (TempData["ErrorMessage"] != null) { <div class="alert alert-danger">@TempData["ErrorMessage"]</div> }
+
 <div id="contenedorTabla">
-    @{
-        var colorPrinters = Model.Where(p => p.Cyan.HasValue).ToList();
-        var monoPrinters = Model.Where(p => !p.Cyan.HasValue).ToList();
+    <div class="stat-grid">
+        <div class="card stat"><div class="stat-icon tone-blue"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M7 14h10v7H7z"/></svg></div>
+            <div><div class="v">@total</div><div class="l">Impresoras</div></div></div>
+        <div class="card stat"><div class="stat-icon tone-green"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg></div>
+            <div><div class="v">@(total - offline)</div><div class="l">En línea</div></div></div>
+        <div class="card stat"><div class="stat-icon @(alerts > 0 ? "tone-amber" : "tone-green")"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div>
+            <div><div class="v">@alerts</div><div class="l">Insumos bajos (≤ 25%)</div></div></div>
+        <div class="card stat"><div class="stat-icon @(offline > 0 ? "tone-red" : "tone-green")"><svg viewBox="0 0 24 24"><path d="M1 1l22 22M16.7 11.1A11 11 0 0 1 21 13.5M5 12.6a11 11 0 0 1 5.2-2.4M8.5 16.1a6 6 0 0 1 7 0M12 20h.01"/></svg></div>
+            <div><div class="v">@offline</div><div class="l">Sin conexión</div></div></div>
+        <div class="card stat"><div class="stat-icon tone-purple"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></div>
+            <div><div class="v">@(pages > 0 ? pages.ToString("N0") : "—")</div><div class="l">Páginas totales (equipos)</div></div></div>
+    </div>
+
+    @if (total == 0)
+    {
+        <div class="card empty-state">
+            <h5>Aún no hay datos</h5>
+            <p class="mb-3">Agrega una impresora o espera a que el monitor termine su primer escaneo.</p>
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalAgregar">＋ Agregar impresora</button>
+        </div>
     }
 
-    <!-- TABLA DE IMPRESORAS A COLOR -->
-    <div class="section-title">🎨 Impresoras Color</div>
-    <div class="table-responsive">
-        <table>
-            <thead>
-                <tr>
-                    <th>Impresora</th>
-                    <th>IP</th>
-                    <th>Piso</th>
-                    <th>Negro</th>
-                    <th>Cian</th>
-                    <th>Magenta</th>
-                    <th>Amarillo</th>
-                    <th>Fusor</th>
-                    <th>Imagen Negra</th>
-                    <th>Kit Color</th>
-                    <th>Transferencia</th>
-                    <th>Desecho</th>
-                    <th>Págs. totales</th>
-                    <th>Actualizado</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (!colorPrinters.Any())
-                {
-                    <tr><td colspan="14" class="na">No hay impresoras a color registradas.</td></tr>
-                }
-                else
-                {
-                    @foreach (var printer in colorPrinters)
-                    {
-                        <tr>
-                            <td>@printer.Printer</td>
-                            <td>@printer.Ip</td>
-                            <td>@(string.IsNullOrEmpty(printer.Floor) ? "-" : printer.Floor)</td>
-                            <td>@printer.Black%<br /><progress value="@printer.Black" max="100"></progress></td>
-                            <td>@($"{printer.Cyan}%")<br /><progress value="@printer.Cyan" max="100"></progress></td>
-                            <td>@($"{printer.Magenta}%")<br /><progress value="@printer.Magenta" max="100"></progress></td>
-                            <td>@($"{printer.Yellow}%")<br /><progress value="@printer.Yellow" max="100"></progress></td>
-                            <td>@(printer.Fuser.HasValue ? $"{printer.Fuser}%" : "N/A")</td>
-                            <td>@(printer.BlackImageUnit.HasValue ? $"{printer.BlackImageUnit}%" : "N/A")</td>
-                            <td>@(printer.ColorImageKit.HasValue ? $"{printer.ColorImageKit}%" : "N/A")</td>
-                            <td>@(printer.TransferModule.HasValue ? $"{printer.TransferModule}%" : "N/A")</td>
-                            <td>@printer.WasteToner</td>
-                            <td>@(printer.TotalPages.HasValue ? printer.TotalPages.Value.ToString("N0") : "N/A")</td>
-                            <td>@printer.UpdatedAt</td>
-                        </tr>
-                    }
-                }
-            </tbody>
-        </table>
-    </div>
+    @foreach (var group in new[] { (Title: "Impresoras a color", List: colorPrinters, Color: true), (Title: "Impresoras monocromáticas", List: monoPrinters, Color: false) })
+    {
+        if (!group.List.Any()) { continue; }
+        <div class="section-label">@group.Title <span class="text-muted" style="font-weight:400">· @group.List.Count</span></div>
+        <div class="printer-grid">
+        @foreach (var p in group.List)
+        {
+            var low = Lowest(p);
+            var state = Offline(p) ? ("off", "Sin conexión") : low is null ? ("off", "Sin datos") : (Level(low.Value), low <= 10 ? "Crítico" : low <= 25 ? "Insumo bajo" : "Correcto");
+            <div class="card printer-card">
+                <div class="printer-head">
+                    <div>
+                        <div class="printer-name">@p.Printer</div>
+                        <div class="printer-meta">@p.Ip · @(string.IsNullOrEmpty(p.Floor) ? "Sin ubicación" : p.Floor)</div>
+                    </div>
+                    <span class="pill @state.Item1">@state.Item2</span>
+                </div>
 
-    <!-- TABLA DE IMPRESORAS MONOCROMÁTICAS (MX511de) -->
-    <div class="section-title">🖨️ Impresoras Monocromáticas (MX511de)</div>
-    <div class="table-responsive">
-        <table>
-            <thead>
-                <tr>
-                    <th>Impresora</th>
-                    <th>IP</th>
-                    <th>Piso</th>
-                    <th>Tóner Negro</th>
-                    <th>Mantenimiento / Fusor</th>
-                    <th>Unidad de Imagen</th>
-                    <th>Estado / Desecho</th>
-                    <th>Págs. totales</th>
-                    <th>Actualizado</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (!monoPrinters.Any())
+                @if (!Offline(p))
                 {
-                    <tr><td colspan="9" class="na">No hay impresoras monocromáticas registradas.</td></tr>
+                    <div class="gauges">
+                        @Gauge("Negro", p.Black, "var(--k)")
+                        @Gauge("Cian", p.Cyan, "var(--c)")
+                        @Gauge("Magenta", p.Magenta, "var(--m)")
+                        @Gauge("Amarillo", p.Yellow, "var(--y)")
+                    </div>
+                    @Meter("Fusor / Mantenim.", p.Fuser)
+                    @Meter("Unidad imagen", p.BlackImageUnit)
+                    @Meter("Kit imagen color", p.ColorImageKit)
+                    @Meter("Transferencia", p.TransferModule)
+                    @if (!string.IsNullOrWhiteSpace(p.WasteToner) && p.WasteToner != "OK" && p.WasteToner != "N/A")
+                    {
+                        <div class="meter-row"><span class="name">Desecho</span><span>@p.WasteToner</span></div>
+                    }
                 }
                 else
                 {
-                    @foreach (var printer in monoPrinters)
-                    {
-                        <tr>
-                            <td>@printer.Printer</td>
-                            <td>@printer.Ip</td>
-                            <td>@(string.IsNullOrEmpty(printer.Floor) ? "-" : printer.Floor)</td>
-                            <td>
-                                @if (printer.Black.HasValue)
-                                {
-                                    @($"{printer.Black}%")<br /><progress value="@printer.Black" max="100"></progress>
-                                }
-                                else
-                                {
-                                    <span class="na">N/A</span>
-                                }
-                            </td>
-                            <td>@(printer.Fuser.HasValue ? $"{printer.Fuser}%" : "N/A")</td>
-                            <td>@(printer.BlackImageUnit.HasValue ? $"{printer.BlackImageUnit}%" : "N/A")</td>
-                            <td>@printer.WasteToner</td>
-                            <td>@(printer.TotalPages.HasValue ? printer.TotalPages.Value.ToString("N0") : "N/A")</td>
-                            <td>@printer.UpdatedAt</td>
-                        </tr>
-                    }
+                    <div class="empty-state" style="padding:18px 0">No se pudo consultar la impresora.<br />Revisa la red o la IP.</div>
                 }
-            </tbody>
-        </table>
-    </div>
+
+                <div class="printer-foot">
+                    <span>@(p.TotalPages.HasValue ? p.TotalPages.Value.ToString("N0") + " págs." : "Contador N/D")</span>
+                    <span>Actualizado @p.UpdatedAt.ToString("dd/MM HH:mm")</span>
+                </div>
+            </div>
+        }
+        </div>
+    }
 </div>
 
 @section Scripts {
     <script>
-        setInterval(function() {
-            $('#contenedorTabla').load(window.location.href + " #contenedorTabla > *");
-        }, 10000);
+        // Refresca cada 10 s; mientras no haya datos (monitor aún escaneando) cada 2 s
+        function refrescar() {
+            $('#contenedorTabla').load(window.location.href + " #contenedorTabla > *", function () {
+                var vacio = $('#contenedorTabla .printer-card').length === 0;
+                setTimeout(refrescar, vacio ? 2000 : 10000);
+            });
+        }
+        setTimeout(refrescar, 2000);
     </script>
 }
