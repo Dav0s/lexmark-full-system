@@ -19,12 +19,19 @@ public class SuppliesController : Controller
     {
         var supplies = await LoadSuppliesAsync();
         ViewBag.Models = new List<string> { "CX725dhe", "CX735adse", "MX511de" };
+        ViewBag.Companies = LexmarkDashboard.Services.StockService.Companies();
         return View(supplies);
     }
 
     [HttpPost]
     public async Task<IActionResult> Delete(string id)
     {
+        if (LexmarkDashboard.Services.StockService.Movements().Any(m => !m.Discarded && (m.PurchaseId == id || m.ReturnPurchaseId == id)))
+        {
+            TempData["ErrorMessage"] = "❌ Esa compra tiene unidades usadas. Anula esos usos en Componentes antes de eliminarla.";
+            return RedirectToAction(nameof(Index));
+        }
+
         var supplies = await LoadSuppliesAsync();
         if (supplies.RemoveAll(x => x.Id == id) > 0) await SaveSuppliesAsync(supplies);
         return RedirectToAction(nameof(Index));
@@ -35,9 +42,9 @@ public class SuppliesController : Controller
     {
         supply.Items = items?.Where(i => !string.IsNullOrWhiteSpace(i.ItemName)).ToList() ?? new List<SupplyItem>();
 
-        if (string.IsNullOrWhiteSpace(supply.Model) || !supply.Items.Any())
+        if (string.IsNullOrWhiteSpace(supply.Company) || string.IsNullOrWhiteSpace(supply.Model) || !supply.Items.Any())
         {
-            TempData["ErrorMessage"] = "❌ Error: Debes seleccionar un modelo y agregar al menos un insumo.";
+            TempData["ErrorMessage"] = "❌ Error: Debes indicar la empresa, el modelo y agregar al menos un insumo.";
             return RedirectToAction(nameof(Index));
         }
 

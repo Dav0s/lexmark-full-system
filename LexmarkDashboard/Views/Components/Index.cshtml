@@ -1,0 +1,187 @@
+@model LexmarkDashboard.Models.ComponentsViewModel
+@using LexmarkDashboard.Models
+@{
+    ViewData["Title"] = "Componentes y stock";
+}
+
+<h1 class="fs-3 fw-bold mb-3">🧩 @ViewData["Title"]</h1>
+
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success">@TempData["SuccessMessage"]</div> }
+@if (TempData["ErrorMessage"] != null) { <div class="alert alert-danger">@TempData["ErrorMessage"]</div> }
+
+<form asp-action="Index" method="get" class="mb-3" style="max-width: 320px;">
+    <select name="company" class="form-select" onchange="this.form.submit()">
+        <option value="">Todas las empresas</option>
+        @foreach (var c in Model.Companies) { <option value="@c" selected="@(c == Model.Company)">@c</option> }
+    </select>
+</form>
+
+<div class="card p-3 mb-4">
+    <h5>Cambios detectados por confirmar (@Model.Pending.Count)</h5>
+    @if (!Model.Pending.Any())
+    {
+        <div class="text-muted">No hay cambios pendientes.</div>
+    }
+    @foreach (var d in Model.Pending)
+    {
+        var hasCompany = !string.IsNullOrWhiteSpace(d.Company);
+        var available = Model.Stock.Where(s => string.Equals(s.Company, d.Company, StringComparison.OrdinalIgnoreCase)
+            && s.Model == d.Model && s.Component == d.Component).Sum(s => s.Available);
+        <div class="border rounded p-2 mb-2">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <span class="badge bg-info text-dark">@(hasCompany ? d.Company : "Sin empresa")</span> <b>@d.Printer</b> (@d.Model) · @Components.Name(d.Component):
+                    @d.PreviousLevel% → @d.NewLevel% · @d.Time.ToString("dd/MM/yyyy HH:mm")
+                    <span class="badge @(available > 0 ? "bg-success" : "bg-danger")">Stock: @available</span>
+                </div>
+                <div class="d-flex gap-1">
+                    @if (hasCompany && available > 0)
+                    {
+                        <form asp-action="Confirm" method="post">
+                            <input type="hidden" name="detectionId" value="@d.Id" />
+                            <button class="btn btn-success btn-sm">Confirmar y descontar</button>
+                        </form>
+                    }
+                    <form asp-action="Discard" method="post" onsubmit="return confirm('¿Descartar esta detección?');">
+                        <input type="hidden" name="detectionId" value="@d.Id" />
+                        <button class="btn btn-outline-secondary btn-sm">No fue un cambio</button>
+                    </form>
+                </div>
+            </div>
+            @if (!hasCompany)
+            {
+                <div class="text-danger mt-2">Asigna la empresa de este equipo en <a asp-controller="Printers" asp-action="Index">Administrar impresoras</a>.</div>
+            }
+            else if (available == 0)
+            {
+                var lenders = Model.AllStock
+                    .Where(s => !string.Equals(s.Company, d.Company, StringComparison.OrdinalIgnoreCase)
+                        && s.Model == d.Model && s.Component == d.Component)
+                    .GroupBy(s => s.Company, StringComparer.OrdinalIgnoreCase)
+                    .Select(g => (Company: g.Key, Units: g.Sum(s => s.Available)))
+                    .ToList();
+                <div class="text-danger mt-2">Sin stock en @d.Company: registra el insumo@(lenders.Any() ? " o pídelo prestado a otra empresa" : "") para poder confirmar.</div>
+                if (lenders.Any())
+                {
+                    <form asp-action="Borrow" method="post" class="d-flex gap-2 mt-1" onsubmit="return confirm('¿Registrar el préstamo y descontar del stock de la otra empresa?');">
+                        <input type="hidden" name="detectionId" value="@d.Id" />
+                        <select name="lender" class="form-select form-select-sm" style="max-width: 280px;" required>
+                            <option value="">Pedir prestado a…</option>
+                            @foreach (var l in lenders) { <option value="@l.Company">@l.Company (stock: @l.Units)</option> }
+                        </select>
+                        <button class="btn btn-warning btn-sm">Usar préstamo</button>
+                    </form>
+                }
+                <form asp-action="Register" method="post" enctype="multipart/form-data" class="row g-2 mt-1">
+                    <input type="hidden" name="detectionId" value="@d.Id" />
+                    <input type="hidden" name="company" value="@d.Company" />
+                    <input type="hidden" name="model" value="@d.Model" />
+                    <input type="hidden" name="component" value="@d.Component" />
+                    <div class="col-md-3"><input name="itemName" class="form-control form-control-sm" placeholder="Nombre / código del insumo" required /></div>
+                    <div class="col-md-2"><input name="supplier" class="form-control form-control-sm" placeholder="Proveedor" required /></div>
+                    <div class="col-md-2"><input type="date" name="purchaseDate" class="form-control form-control-sm" value="@DateTime.Today.ToString("yyyy-MM-dd")" required /></div>
+                    <div class="col-md-1"><input type="number" name="quantity" class="form-control form-control-sm" value="1" min="1" title="Cantidad" required /></div>
+                    <div class="col-md-1"><input type="number" name="unitCost" class="form-control form-control-sm" step="0.01" min="0" placeholder="Costo" /></div>
+                    <div class="col-md-2"><input type="file" name="invoiceFile" class="form-control form-control-sm" accept=".pdf,image/*" /></div>
+                    <div class="col-md-1"><button class="btn btn-primary btn-sm w-100">Registrar</button></div>
+                </form>
+            }
+        </div>
+    }
+</div>
+
+<div class="card p-3 mb-4">
+    <h5>Registrar un cambio manualmente</h5>
+    <form asp-action="Manual" method="post" class="row g-2">
+        <div class="col-md-4">
+            <select name="ip" class="form-select" required>
+                <option value="">Impresora…</option>
+                @foreach (var p in Model.Printers) { <option value="@p.Ip">@(string.IsNullOrWhiteSpace(p.Company) ? "Sin empresa" : p.Company) · @p.Name (@p.Model)</option> }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select name="component" class="form-select" required>
+                <option value="">Componente…</option>
+                @foreach (var c in Components.Names) { <option value="@c.Key">@c.Value</option> }
+            </select>
+        </div>
+        <div class="col-md-3"><input type="date" name="date" class="form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" /></div>
+        <div class="col-md-2"><button class="btn btn-success w-100">Descontar</button></div>
+    </form>
+    <div class="text-muted small mt-2">Si no hay stock, primero carga la compra en <a asp-controller="Supplies" asp-action="Index">Insumos</a>.</div>
+</div>
+
+<div class="card p-3 mb-4">
+    <h5>Stock disponible</h5>
+    <table class="table table-sm table-striped align-middle mb-0">
+        <thead><tr><th>Empresa</th><th>Modelo</th><th>Componente</th><th>Insumo</th><th>Proveedor</th><th>Comprado</th><th class="text-end">Disponible</th></tr></thead>
+        <tbody>
+        @if (!Model.Stock.Any()) { <tr><td colspan="7" class="text-center text-muted">Sin stock.</td></tr> }
+        @foreach (var s in Model.Stock.OrderBy(x => x.Company).ThenBy(x => x.Model).ThenBy(x => x.Component))
+        {
+            <tr>
+                <td>@s.Company</td><td>@s.Model</td><td>@Components.Name(s.Component)</td><td>@s.ItemName</td><td>@s.Supplier</td>
+                <td>@s.PurchaseDate.ToString("yyyy-MM-dd")</td><td class="text-end">@s.Available</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+@{
+    var loans = Model.History.Where(m => m.LentBy != null && m.SettledOn == null).OrderBy(m => m.Date).ToList();
+}
+<div class="card p-3 mb-4">
+    <h5>Préstamos entre empresas por saldar (@loans.Count)</h5>
+    @if (!loans.Any()) { <div class="text-muted">No hay préstamos pendientes.</div> }
+    @foreach (var g in loans.GroupBy(m => (m.Company, Lender: m.LentBy)))
+    {
+        <div class="mb-1"><b>@g.Key.Company</b> debe a <b>@g.Key.Lender</b>: @g.Count() unidad(es), @g.Sum(m => m.UnitCost).ToString("N2")</div>
+    }
+    @foreach (var m in loans)
+    {
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top py-1">
+            <div>@m.Date.ToString("yyyy-MM-dd") · @m.LentBy → @m.Company · @Components.Name(m.Component) (@m.ItemName) · @m.Printer</div>
+            <div class="d-flex gap-1">
+                <form asp-action="Settle" method="post" onsubmit="return confirm('¿Devolver una unidad del stock propio?');">
+                    <input type="hidden" name="id" value="@m.Id" /><input type="hidden" name="returnUnit" value="true" />
+                    <button class="btn btn-outline-success btn-sm">Devolver unidad</button>
+                </form>
+                <form asp-action="Settle" method="post" onsubmit="return confirm('¿Marcar como saldado sin mover stock?');">
+                    <input type="hidden" name="id" value="@m.Id" /><input type="hidden" name="returnUnit" value="false" />
+                    <button class="btn btn-outline-secondary btn-sm">Saldado sin devolver</button>
+                </form>
+            </div>
+        </div>
+    }
+</div>
+
+<div class="card p-3">
+    <h5>Componentes usados por equipo</h5>
+    <table class="table table-sm table-striped align-middle mb-0">
+        <thead><tr><th>Fecha</th><th>Empresa</th><th>Equipo</th><th>Componente</th><th>Insumo</th><th>Proveedor</th><th class="text-end">Costo</th><th>Origen</th><th></th></tr></thead>
+        <tbody>
+        @if (!Model.History.Any()) { <tr><td colspan="9" class="text-center text-muted">Todavía no hay componentes usados.</td></tr> }
+        @foreach (var m in Model.History)
+        {
+            <tr>
+                <td>@m.Date.ToString("yyyy-MM-dd")</td><td>@m.Company</td><td>@m.Printer</td><td>@Components.Name(m.Component)</td>
+                <td>@m.ItemName</td><td>@m.Supplier</td><td class="text-end">@m.UnitCost.ToString("N2")</td>
+                <td>
+                    @(m.DetectionId == null ? "Manual" : "Detectado")
+                    @if (m.LentBy != null)
+                    {
+                        <div class="small">Prestado por @m.LentBy · @(m.SettledOn == null ? "pendiente" : m.ReturnPurchaseId == null ? "saldado" : "devuelto")</div>
+                    }
+                </td>
+                <td>
+                    <form asp-action="Undo" method="post" onsubmit="return confirm('¿Anular este uso y devolver la unidad al stock?');">
+                        <input type="hidden" name="id" value="@m.Id" />
+                        <button class="btn btn-outline-danger btn-sm">Anular</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

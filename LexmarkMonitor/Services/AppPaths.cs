@@ -26,5 +26,7 @@ public static class AppPaths
     public static string Dashboard => Path.Combine(DataDir, "Logs", "dashboard.json");
     public static string Counters => Path.Combine(DataDir, "Logs", "counters.jsonl");   // historial de contadores por equipo
     public static string Jobs => Path.Combine(DataDir, "Logs", "jobs.jsonl");           // trabajos de impresion por usuario
+    public static string Levels => Path.Combine(DataDir, "Logs", "levels.json");           // ultimo nivel valido por componente
+    public static string Detections => Path.Combine(DataDir, "Logs", "detections.jsonl");  // cambios detectados
     public static string JobsState => Path.Combine(DataDir, "Logs", "jobs.state");      // ultimo evento leido
 }

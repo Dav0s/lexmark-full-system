@@ -14,6 +14,7 @@ public class PrintersController : Controller
     {
         ViewBag.Models = GetModels();
         var printers = await LoadPrintersAsync();
+        ViewBag.Companies = LexmarkDashboard.Services.StockService.Companies();
         return View(printers);
     }
 
@@ -26,6 +27,7 @@ public class PrintersController : Controller
         
         if (!exists && !string.IsNullOrWhiteSpace(printer.Name) && !string.IsNullOrWhiteSpace(printer.Ip))
         {
+            printer.Company = printer.Company?.Trim() ?? "";
             printers.Add(printer);
             await SavePrintersAsync(printers);
             
@@ -40,6 +42,21 @@ public class PrintersController : Controller
         }
 
         return returnUrl == "Dashboard" ? RedirectToAction("Index", "Home") : RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetCompany(string ip, string? company)
+    {
+        var printers = await LoadPrintersAsync();
+        var printer = printers.FirstOrDefault(x => x.Ip.Equals(ip, StringComparison.OrdinalIgnoreCase));
+        if (printer != null)
+        {
+            printer.Company = company?.Trim() ?? "";
+            await SavePrintersAsync(printers);
+            TempData["SuccessMessage"] = $"✅ Empresa de {printer.Name} actualizada.";
+        }
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]

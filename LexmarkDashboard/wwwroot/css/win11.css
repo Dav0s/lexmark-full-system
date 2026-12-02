@@ -20,8 +20,10 @@
   --shadow: 0 2px 6px rgba(0,0,0,.05), 0 0 1px rgba(0,0,0,.12);
   --radius: 8px;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+/* El tema lo fija _Layout en <html data-theme>: elección guardada o, si no hay, la de Windows */
+:root { color-scheme: light; }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
     --accent: #60cdff; --accent-hover: #4cc2f5; --accent-text: #003a5c;
     --bg: #202020;
     --bg-grad: linear-gradient(135deg, #1b2433 0%, #202020 45%, #2a2033 100%);
@@ -32,7 +34,6 @@
     --k: #c8c8c8;
     --shadow: 0 2px 6px rgba(0,0,0,.3);
   }
-}
 
 * { box-sizing: border-box; }
 html { font-size: 14px; }
@@ -136,7 +137,8 @@ h1, h2, h3, h4, h5 { font-family: "Segoe UI Variable Display", "Segoe UI", syste
 .modal-content { background: var(--card-solid); color: var(--text); border: 1px solid var(--card-border); border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,.28); }
 .modal-header, .modal-footer { border-color: var(--card-border); }
 .btn-close { filter: var(--close-filter, none); }
-@media (prefers-color-scheme: dark) { .btn-close { filter: invert(1); } }
+:root[data-theme="dark"] .btn-close { filter: invert(1); }
+:root[data-theme="dark"] .app-content .text-dark:not(.badge) { color: var(--text) !important; }
 
 /* ---------- Dashboard ---------- */
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 22px; }

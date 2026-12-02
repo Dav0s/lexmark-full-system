@@ -24,5 +24,7 @@ public static class AppPaths
     public static string Dashboard => Path.Combine(DataDir, "Logs", "dashboard.json");
     public static string Counters => Path.Combine(DataDir, "Logs", "counters.jsonl");
     public static string Jobs => Path.Combine(DataDir, "Logs", "jobs.jsonl");
+    public static string Movements => Path.Combine(DataDir, "movements.json");
+    public static string Detections => Path.Combine(DataDir, "Logs", "detections.jsonl");
     public static string Uploads => Path.Combine(DataDir, "uploads");
 }

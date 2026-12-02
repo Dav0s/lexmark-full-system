@@ -17,6 +17,8 @@ impresiones, compras de insumos y reparaciones.
 | Páginas por periodo según el contador del equipo | Implementado; acumula desde que se guardan lecturas |
 | Registro de compras de insumos con factura adjunta | Implementado |
 | Registro de reparaciones con documento adjunto | Implementado |
+| Stock por empresa, modelo y componente, y registro de componentes usados por equipo | Implementado |
+| Detección automática de reemplazos, con confirmación | Implementado; falta comprobarlo con un cambio real |
 | Impresiones por usuario desde el equipo donde corre el Monitor (evento 307) | Implementado |
 | Importación de impresiones por usuario desde CSV | Implementado |
 | Exportación a CSV (estado de impresoras e impresiones) | Implementado |
@@ -60,9 +62,12 @@ si está vacía, `%ProgramData%\LexmarkSystem`.
 
 | Archivo | Contenido |
 |---|---|
-| `printers.json` | Impresoras: nombre, modelo, IP y ubicación |
+| `printers.json` | Impresoras: nombre, empresa, modelo, IP y ubicación |
 | `supplies.json` | Compras de insumos |
 | `repairs.json` | Reparaciones |
+| `movements.json` | Componentes usados y detecciones descartadas |
+| `Logs/levels.json` | Último nivel válido de cada componente |
+| `Logs/detections.jsonl` | Cambios detectados por el Monitor |
 | `uploads/` | Facturas y documentos adjuntos |
 | `Logs/dashboard.json` | Último estado de cada impresora |
 | `Logs/counters.jsonl` | Historial del contador de páginas |
@@ -94,9 +99,20 @@ puerto de `launchSettings.json` (http://localhost:5142).
 |---|---|
 | Inicio | Estado de las impresoras y exportación a CSV |
 | Impresoras | Agregar o eliminar equipos (nombre, modelo, IP, ubicación) |
-| Insumos | Registrar compras y adjuntar facturas |
+| Insumos | Registrar compras (indicando el tipo de componente) y adjuntar facturas |
+| Componentes | Confirmar cambios detectados, ver stock y componentes usados por equipo |
 | Impresiones | Filtrar por fecha, usuario e impresora; importar y exportar CSV |
 | Reparaciones | Registrar, cerrar y eliminar reparaciones |
+
+### Componentes y stock
+- Si un nivel sube 20 puntos o más, queda un cambio **por confirmar**.
+- Cada impresora y cada compra pertenecen a una empresa del grupo; cada una usa su propio stock.
+- Si la empresa del equipo está en 0, un cambio detectado puede tomarse **prestado** de otra. Queda registrado
+  quién debe a quién y se salda devolviendo una unidad o marcándolo como saldado.
+- Al confirmar se descuenta una unidad de la compra más antigua de la misma empresa, modelo y componente.
+- Sin stock no se puede confirmar: primero hay que registrar el insumo y su proveedor.
+- Solo suman al stock los insumos con tipo de componente.
+- El contenedor de desecho y otros repuestos no se detectan: se cargan manualmente.
 
 ### Impresiones por usuario (equipo local)
 1. Habilitar el registro (como administrador):

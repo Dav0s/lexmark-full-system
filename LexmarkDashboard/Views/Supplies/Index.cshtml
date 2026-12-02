@@ -34,6 +34,13 @@
                 <div class="card shadow-sm p-3 mb-3 d-flex flex-column flex-fill">
                     <h4 class="mb-3">Datos Generales</h4>
                     <div class="mb-3">
+                        <label class="form-label">Empresa (dueña del stock):</label>
+                        <input type="text" name="Company" class="form-control" list="companies" autocomplete="off" required />
+                        <datalist id="companies">
+                            @foreach (var c in (List<string>)ViewBag.Companies) { <option value="@c"></option> }
+                        </datalist>
+                    </div>
+                    <div class="mb-3">
                         <label class="form-label">Modelo de Impresora:</label>
                         <select name="Model" class="form-select" required>
                             <option value="">Seleccione un modelo...</option>
@@ -59,6 +66,15 @@
                     <hr />
                     
                     <h5 class="mb-2">Agregar Insumo</h5>
+                    <div class="mb-2">
+                        <select id="txtComponent" class="form-select form-select-sm">
+                            <option value="">Tipo de componente...</option>
+                            @foreach (var c in LexmarkDashboard.Models.Components.Names)
+                            {
+                                <option value="@c.Key">@c.Value</option>
+                            }
+                        </select>
+                    </div>
                     <div class="mb-2">
                         <input type="text" id="txtItemName" class="form-control form-control-sm" placeholder="Nombre del Insumo / Repuesto" />
                     </div>
@@ -131,7 +147,7 @@
                                         <tr>
                                             <td>@purchase.PurchaseDate.ToString("yyyy-MM-dd")</td>
                                             <td>
-                                                <span class="badge bg-info text-dark">@purchase.Model</span><br />
+                                                <b>@purchase.Company</b><br /><span class="badge bg-info text-dark">@purchase.Model</span><br />
                                                 <small class="text-muted">@(string.IsNullOrEmpty(purchase.Supplier) ? "Sin proveedor" : purchase.Supplier)</small>
                                             </td>
                                             <td class="text-start">
@@ -176,11 +192,13 @@
         const costInput = document.getElementById('txtUnitCost');
 
         const name = nameInput.value.trim();
+        const componentInput = document.getElementById('txtComponent');
+        const component = componentInput.value;
         const qty = parseInt(qtyInput.value);
         const cost = parseFloat(costInput.value);
 
-        if (!name || isNaN(qty) || qty <= 0 || isNaN(cost) || cost < 0) {
-            alert('Por favor complete correctamente el nombre, cantidad y costo unitario del insumo.');
+        if (!component || !name || isNaN(qty) || qty <= 0 || isNaN(cost) || cost < 0) {
+            alert('Por favor complete correctamente el tipo, nombre, cantidad y costo unitario del insumo.');
             return;
         }
 
@@ -196,7 +214,9 @@
         row.innerHTML = `
             <td>
                 ${name}
+                <small class="text-muted">(${componentInput.options[componentInput.selectedIndex].text})</small>
                 <input type="hidden" name="items[${itemIndex}].ItemName" value="${name}" />
+                <input type="hidden" name="items[${itemIndex}].Component" value="${component}" />
             </td>
             <td>
                 ${qty}
@@ -215,6 +235,7 @@
         tbody.appendChild(row);
         itemIndex++;
 
+        componentInput.value = '';
         nameInput.value = '';
         qtyInput.value = '1';
         costInput.value = '';

@@ -71,6 +71,14 @@ public class MonitorImpresorasService : BackgroundService
             JsonSerializer.Serialize(new { Time = r.UpdatedAt, r.Printer, r.Ip, Total = r.TotalPages })).ToList();
         if (lines.Count > 0) await File.AppendAllLinesAsync(AppPaths.Counters, lines);
 
+        // Cambios de componentes (subida de nivel)
+        try
+        {
+            var changes = ComponentChangeDetector.Detect(configs, results);
+            if (changes > 0) Console.WriteLine($"🧩 {changes} cambios de componentes por confirmar.");
+        }
+        catch (Exception ex) { Console.WriteLine($"⚠️ Cambios de componentes: {ex.Message}"); }
+
         // Impresiones por usuario (servidor de impresión Windows)
         try
         {
