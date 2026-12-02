@@ -86,7 +86,8 @@ public class MonitorImpresorasService : BackgroundService
         {
             var status = await PrinterClientFactory.Create(config).GetStatusAsync();
             status.Floor = config.Floor;
-            status.TotalPages = await PageCounterReader.ReadAsync(config.Ip);
+            status.TotalPages = await SnmpPageCounter.ReadAsync(config.Ip)
+                ?? await PageCounterReader.ReadAsync(config.Ip);
             return status;
         }
         catch (Exception ex)
