@@ -6,7 +6,7 @@ namespace LexmarkDashboard.Controllers;
 
 public class SuppliesController : Controller
 {
-    private const string SuppliesFile = @"C:\Proyectos\LexmarkMonitor\supplies.json";
+    private static string SuppliesFile => LexmarkDashboard.Services.AppPaths.Supplies;
     private readonly IWebHostEnvironment _env;
 
     public SuppliesController(IWebHostEnvironment env)
@@ -23,6 +23,14 @@ public class SuppliesController : Controller
     }
 
     [HttpPost]
+    public async Task<IActionResult> Delete(string id)
+    {
+        var supplies = await LoadSuppliesAsync();
+        if (supplies.RemoveAll(x => x.Id == id) > 0) await SaveSuppliesAsync(supplies);
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
     public async Task<IActionResult> Add(SuppliesPurchase supply, List<SupplyItem> items, IFormFile? invoiceFile)
     {
         supply.Items = items?.Where(i => !string.IsNullOrWhiteSpace(i.ItemName)).ToList() ?? new List<SupplyItem>();
@@ -36,21 +44,7 @@ public class SuppliesController : Controller
         // Procesar archivo adjunto si existe
         if (invoiceFile != null && invoiceFile.Length > 0)
         {
-            var uploadsFolder = Path.Combine(_env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"), "uploads", "invoices");
-            if (!Directory.Exists(uploadsFolder))
-            {
-                Directory.CreateDirectory(uploadsFolder);
-            }
-
-            var uniqueFileName = $"{Guid.NewGuid().ToString().Substring(0, 6)}_{Path.GetFileName(invoiceFile.FileName)}";
-            var filePath = Path.Combine(uploadsFolder, uniqueFileName);
-
-            using (var stream = new FileStream(filePath, FileMode.Create))
-            {
-                await invoiceFile.CopyToAsync(stream);
-            }
-
-            supply.InvoiceFile = $"/uploads/invoices/{uniqueFileName}";
+            supply.InvoiceFile = await LexmarkDashboard.Services.UploadStore.SaveAsync(invoiceFile, "invoices");
         }
 
         var supplies = await LoadSuppliesAsync();

@@ -9,7 +9,7 @@ namespace LexmarkDashboard.Controllers;
 public class HomeController : Controller
 {
     private readonly ILogger<HomeController> _logger;
-    private const string DashboardJsonFile = @"C:\Proyectos\LexmarkMonitor\Logs\dashboard.json";
+    private static string DashboardJsonFile => LexmarkDashboard.Services.AppPaths.Dashboard;
 
     public HomeController(ILogger<HomeController> logger)
     {

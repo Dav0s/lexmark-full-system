@@ -1,0 +1,41 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Monitor",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-monitor",
+      "program": "${workspaceFolder}/LexmarkMonitor/bin/Debug/net10.0/LexmarkMonitor.dll",
+      "cwd": "${workspaceFolder}/LexmarkMonitor",
+      "console": "integratedTerminal",
+      "stopAtEntry": false,
+      "env": {
+        // Carpeta de datos compartida con el Dashboard. Si la quitas, usa %ProgramData%\LexmarkSystem
+        // "LEXMARK_DATA_DIR": "C:\\Proyectos\\LexmarkMonitor"
+      }
+    },
+    {
+      "name": "Dashboard",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "prepare-dashboard",
+      "program": "${workspaceFolder}/LexmarkDashboard/bin/Debug/net10.0/LexmarkDashboard.dll",
+      "cwd": "${workspaceFolder}/LexmarkDashboard",
+      "stopAtEntry": false,
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5080"
+        // Misma carpeta de datos que el Monitor:
+        // , "LEXMARK_DATA_DIR": "C:\\Proyectos\\LexmarkMonitor"
+      }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Monitor + Dashboard",
+      "configurations": ["Monitor", "Dashboard"],
+      "stopAll": true
+    }
+  ]
+}

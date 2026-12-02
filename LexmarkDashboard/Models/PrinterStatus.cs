@@ -20,4 +20,5 @@ public class PrinterStatus
     public int? TransferModule { get; set; }
 
     public string WasteToner { get; set; } = "";
+    public long? TotalPages { get; set; }
 }

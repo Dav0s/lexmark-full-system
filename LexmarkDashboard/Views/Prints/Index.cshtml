@@ -1,0 +1,168 @@
+@using System.Globalization
+@model LexmarkDashboard.Models.PrintStatsViewModel
+@{
+    ViewData["Title"] = "Impresiones";
+    var inv = CultureInfo.InvariantCulture;
+    var maxUser = Model.ByUser.Any() ? Model.ByUser.Max(x => x.Pages) : 1;
+    var maxDay = Model.ByDay.Any() ? Model.ByDay.Max(x => x.Pages) : 1;
+    string[] palette = { "#0067c0", "#7a5cff", "#d6339a", "#0e9fd8", "#e0b400", "#107c10", "#c42b1c", "#8a8a8a" };
+    var devTotal = Model.DeviceCounters.Sum(d => d.Delta);
+}
+
+<div class="page-header">
+    <div>
+        <h1>Impresiones</h1>
+        <div class="sub">Páginas impresas por usuario, impresora y día</div>
+    </div>
+    <div class="toolbar">
+        <a class="btn" asp-action="Export" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-user="@Model.User" asp-route-printer="@Model.Printer">⭳ Exportar CSV</a>
+    </div>
+</div>
+
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success">@TempData["SuccessMessage"]</div> }
+@if (TempData["ErrorMessage"] != null) { <div class="alert alert-danger">@TempData["ErrorMessage"]</div> }
+
+<form method="get" class="card p-3 mb-3">
+    <div class="row g-3 align-items-end">
+        <div class="col-6 col-md-2"><label class="form-label">Desde</label><input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" class="form-control" /></div>
+        <div class="col-6 col-md-2"><label class="form-label">Hasta</label><input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" class="form-control" /></div>
+        <div class="col-6 col-md-3"><label class="form-label">Usuario</label><input type="text" name="user" value="@Model.User" class="form-control" placeholder="Todos" /></div>
+        <div class="col-6 col-md-3">
+            <label class="form-label">Impresora</label>
+            <select name="printer" class="form-select">
+                <option value="">Todas</option>
+                @foreach (var p in Model.AllPrinters) { <option value="@p" selected="@(p == Model.Printer)">@p</option> }
+            </select>
+        </div>
+        <div class="col-12 col-md-2"><button class="btn btn-primary w-100">Aplicar filtros</button></div>
+    </div>
+</form>
+
+<div class="stat-grid">
+    <div class="card stat"><div class="stat-icon tone-blue"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M7 14h10v7H7z"/></svg></div><div><div class="v">@Model.TotalPages.ToString("N0")</div><div class="l">Páginas (por usuario)</div></div></div>
+    <div class="card stat"><div class="stat-icon tone-purple"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg></div><div><div class="v">@Model.TotalJobs.ToString("N0")</div><div class="l">Trabajos</div></div></div>
+    <div class="card stat"><div class="stat-icon tone-green"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div><div><div class="v">@Model.ByUser.Count</div><div class="l">Usuarios</div></div></div>
+    <div class="card stat"><div class="stat-icon tone-amber"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></div><div><div class="v">@devTotal.ToString("N0")</div><div class="l">Páginas (contador equipos)</div></div></div>
+</div>
+
+@if (Model.TotalJobs == 0)
+{
+    <div class="alert alert-warning">
+        No hay trabajos en este rango. Los datos por usuario vienen del <b>servidor de impresión de Windows</b>: habilita el registro con
+        <code>wevtutil sl Microsoft-Windows-PrintService/Operational /e:true</code> y ejecuta el Monitor como administrador. También puedes importar un CSV al final de la página.
+    </div>
+}
+else
+{
+<div class="row g-3 mb-3">
+    <div class="col-lg-7">
+        <div class="card chart-card h-100">
+            <h5>Páginas por usuario</h5>
+            @foreach (var u in Model.ByUser.Take(12))
+            {
+                var w = (u.Pages * 100.0 / maxUser).ToString("0.0", inv);
+                <div class="hbar"><span class="name" title="@u.Name">@u.Name</span><div class="track"><div class="fill" style="width:@w%"></div></div><span class="val">@u.Pages.ToString("N0")</span></div>
+            }
+            @if (Model.ByUser.Count > 12) { <div class="text-muted small mt-2">+ @(Model.ByUser.Count - 12) usuarios más en la tabla</div> }
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card chart-card h-100">
+            <h5>Por impresora</h5>
+            @{
+                const double circ = 2 * Math.PI * 54;
+                double acc = 0;
+                var sum = Math.Max(Model.ByPrinter.Sum(x => x.Pages), 1);
+            }
+            <div class="donut-wrap">
+                <svg class="donut" viewBox="0 0 140 140">
+                    <circle cx="70" cy="70" r="54" fill="none" stroke="var(--track)" stroke-width="18" />
+                    @for (var i = 0; i < Model.ByPrinter.Count; i++)
+                    {
+                        var share = Model.ByPrinter[i].Pages / (double)sum * circ;
+                        <circle cx="70" cy="70" r="54" fill="none" stroke="@palette[i % palette.Length]" stroke-width="18"
+                                stroke-dasharray="@share.ToString("0.00", inv) @((circ - share).ToString("0.00", inv))"
+                                stroke-dashoffset="@((-acc).ToString("0.00", inv))" transform="rotate(-90 70 70)" />
+                        acc += share;
+                    }
+                    <text x="70" y="68" text-anchor="middle" font-size="20" font-weight="600" fill="var(--text)">@Model.TotalPages.ToString("N0")</text>
+                    <text x="70" y="86" text-anchor="middle" font-size="9" fill="var(--text-2)">páginas</text>
+                </svg>
+                <div class="legend">
+                    @for (var i = 0; i < Model.ByPrinter.Count; i++)
+                    {
+                        <div><i style="background:@palette[i % palette.Length]"></i>@Model.ByPrinter[i].Name <b>· @Model.ByPrinter[i].Pages.ToString("N0")</b></div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card chart-card mb-3">
+    <h5>Páginas por día</h5>
+    <div class="cols-chart">
+        @foreach (var d in Model.ByDay)
+        {
+            var h = (d.Pages * 100.0 / maxDay).ToString("0.0", inv);
+            <div class="col" title="@d.Day.ToString("dd/MM/yyyy"): @d.Pages páginas">
+                <div class="b" style="height:@h%"></div>
+                <div class="t">@d.Day.ToString("dd")</div>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-6">
+        <div class="card chart-card h-100">
+            <h5>Detalle por usuario</h5>
+            <table class="table">
+                <thead><tr><th>Usuario</th><th class="text-end">Trabajos</th><th class="text-end">Páginas</th></tr></thead>
+                <tbody>
+                @foreach (var u in Model.ByUser) { <tr><td>@u.Name</td><td class="text-end">@u.Jobs</td><td class="text-end">@u.Pages.ToString("N0")</td></tr> }
+                <tr><td><b>Total</b></td><td class="text-end"><b>@Model.TotalJobs</b></td><td class="text-end"><b>@Model.TotalPages.ToString("N0")</b></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card chart-card h-100">
+            <h5>Detalle por impresora</h5>
+            <table class="table">
+                <thead><tr><th>Impresora</th><th class="text-end">Trabajos</th><th class="text-end">Páginas</th><th class="text-end">Contador equipo</th></tr></thead>
+                <tbody>
+                @foreach (var p in Model.ByPrinter)
+                {
+                    var dev = Model.DeviceCounters.FirstOrDefault(d => d.Printer == p.Name);
+                    <tr><td>@p.Name</td><td class="text-end">@p.Jobs</td><td class="text-end">@p.Pages.ToString("N0")</td><td class="text-end">@(dev.Printer != null ? dev.Delta.ToString("N0") : "—")</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card chart-card mb-3">
+    <h5>Últimos trabajos</h5>
+    <table class="table">
+        <thead><tr><th>Fecha</th><th>Usuario</th><th>Impresora</th><th>Documento</th><th class="text-end">Págs.</th><th>Origen</th></tr></thead>
+        <tbody>
+        @foreach (var j in Model.Recent)
+        {
+            <tr><td>@j.Time.ToString("dd/MM/yyyy HH:mm")</td><td>@j.User</td><td>@j.Printer</td><td>@j.Document</td><td class="text-end">@j.Pages</td><td>@j.Source</td></tr>
+        }
+        </tbody>
+    </table>
+</div>
+}
+
+<div class="card chart-card">
+    <h5>Importar CSV de trabajos</h5>
+    <p class="text-muted small">Columnas reconocidas: usuario y páginas (obligatorias), fecha, impresora, documento. Separador <code>;</code> o <code>,</code>. Los duplicados se ignoran.</p>
+    <form asp-action="Import" method="post" enctype="multipart/form-data" class="row g-2">
+        <div class="col-md-4"><input type="file" name="file" accept=".csv" class="form-control" required /></div>
+        <div class="col-md-4"><input type="text" name="printer" class="form-control" placeholder="Impresora (si el CSV no la trae)" /></div>
+        <div class="col-md-2"><button class="btn w-100">Importar</button></div>
+    </form>
+</div>
