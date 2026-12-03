@@ -148,6 +148,12 @@
                     <div class="empty-state" style="padding:18px 0">No se pudo consultar la impresora.<br />Revisa la red o la IP.</div>
                 }
 
+                @if (!string.IsNullOrWhiteSpace(p.Ip))
+                {
+                    <a class="btn btn-sm w-100 mt-2" href="http://@p.Ip.Trim()" target="_blank" rel="noopener noreferrer"
+                       title="Abre la página web de la impresora en otra pestaña">🌐 Abrir interfaz de la impresora</a>
+                }
+
                 <div class="printer-foot">
                     <span>@(p.TotalPages.HasValue ? p.TotalPages.Value.ToString("N0") + " págs." : "Contador N/D")</span>
                     <span>Actualizado @p.UpdatedAt.ToString("dd/MM HH:mm")</span>
